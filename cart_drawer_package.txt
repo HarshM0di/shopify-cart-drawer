@@ -1,0 +1,183 @@
+# Custom Cart Drawer for Shopify
+
+Hey! This is a custom cart drawer I built with AJAX functionality and product recommendations. Works with Shopify's Cart API.
+
+## What's included
+
+- `cart-drawer.liquid` - goes in snippets
+- `cart-drawer.css` - goes in assets  
+- `cart-drawer.js` - goes in assets
+
+## Setup
+
+### 1. Upload the files
+
+Go to your theme editor and upload:
+- Liquid file to `snippets/`
+- CSS and JS to `assets/`
+
+### 2. Add to your theme
+
+Open `theme.liquid` and add this before `</body>`:
+
+```liquid
+{% render 'cart-drawer' %}
+```
+
+### 3. Add a cart button
+
+Replace your existing cart button or add this somewhere in your header:
+
+```liquid
+<button data-cart-open>
+  Cart (<span data-cart-count>0</span>)
+</button>
+```
+
+That's it. The drawer will work now.
+
+## How to show product recommendations
+
+Create a collection called `cart-upsell` and add products you want to recommend. They'll automatically show up in the drawer when someone has items in their cart.
+
+To use a different collection name, edit this line in the liquid file:
+
+```liquid
+{% assign upsell_collection = collections['cart-upsell'] %}
+```
+
+Change `'cart-upsell'` to whatever you want.
+
+## Customizing colors
+
+All the colors use CSS variables. Open `cart-drawer.css` and change these at the top:
+
+```css
+:root {
+  --cart-primary: #667eea;
+  --cart-secondary: #764ba2;
+  --cart-success: #10b981;
+  --cart-error: #ef4444;
+}
+```
+
+## How the AJAX works
+
+The drawer uses Shopify's built-in cart endpoints:
+
+**Get cart data:**
+```
+GET /cart.js
+```
+
+**Add item:**
+```
+POST /cart/add.js
+Body: { id: variantId, quantity: 1 }
+```
+
+**Update quantity:**
+```
+POST /cart/change.js  
+Body: { id: lineKey, quantity: newQty }
+```
+
+When you click +/- buttons or add an upsell product, the JS makes these requests and updates the UI without reloading the page. Pretty straightforward.
+
+The drawer state saves to sessionStorage so it remembers if you had it open.
+
+## Events
+
+The code dispatches custom events you can hook into:
+
+```javascript
+document.addEventListener('cart:updated', (e) => {
+  console.log('Cart changed:', e.detail);
+});
+
+document.addEventListener('upsell:added', (e) => {
+  console.log('Upsell added:', e.detail);
+});
+```
+
+## Things to know
+
+- **Browser support**: Modern browsers only. If you need IE11, you'll need polyfills
+- **Rate limits**: Shopify limits to 2 requests/second. The code doesn't batch requests so be aware if you're doing bulk operations
+- **Conflicts**: Will probably conflict with other cart drawer apps. Disable those first
+- **Mobile**: Fully responsive, drawer takes full width on mobile
+
+## Common issues
+
+**Drawer won't open**
+- Check console for errors
+- Make sure you added `data-cart-open` to your button
+- Verify the files uploaded correctly
+
+**Items not adding**
+- Check the variant ID is correct
+- Make sure product is in stock
+- Look at Network tab to see the API response
+
+**Upsells not showing**
+- Collection name has to match exactly
+- Collection needs published products
+- Check you created the collection
+
+**Styling looks off**
+- Your theme CSS might be overriding. Use `!important` if needed
+- Check that cart-drawer.css loaded (view source)
+
+## Free shipping bar
+
+There's a free shipping progress bar that shows at $50. To change the threshold, find this in the liquid file:
+
+```liquid
+{% assign free_shipping_threshold = 5000 %}
+```
+
+Change 5000 to whatever (in cents). Or just remove that whole section if you don't want it.
+
+## Making it slide from left instead
+
+In the CSS, change:
+
+```css
+.cart-drawer__container {
+  right: auto;
+  left: 0;
+  transform: translateX(-100%);
+}
+
+.cart-drawer--open .cart-drawer__container {
+  transform: translateX(0);
+}
+```
+
+## Testing
+
+Before going live, test:
+- Opening/closing drawer
+- Adding items from product page
+- Adding upsell products  
+- Changing quantities
+- Removing items
+- Mobile view
+- Checkout button
+
+## Notes
+
+The JavaScript is vanilla - no jQuery or other dependencies. Should be pretty fast.
+
+Money formatting uses Shopify's built-in formatter if available, otherwise falls back to basic USD format.
+
+Session storage means the drawer state is per-browser-tab, not synced across tabs or devices.
+
+## Need to modify something?
+
+The code is pretty readable. Each function does one thing. If you need to customize behavior:
+
+- Cart operations are in `updateQuantity()` and `handleUpsellAdd()`
+- Rendering is in `renderCart()` and `renderItem()`
+- Open/close is just adding/removing the `cart-drawer--open` class
+
